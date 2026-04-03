@@ -110,31 +110,31 @@ class LLMAgent:
         if not api_key:
             return self._call_mock(user_message)
 
-        client = httpx.Client(timeout=20.0)
         try:
-            resp = client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers={
-                    "x-api-key": api_key,
-                    "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": self._model_name,
-                    "max_tokens": 512,
-                    "system": system,
-                    "messages": [{"role": "user", "content": user_message}],
-                },
-            )
-            resp.raise_for_status()
-            data = resp.json()
-            usage = data.get("usage", {})
-            return {
-                "text": data["content"][0]["text"],
-                "model": data.get("model", self._model_name),
-                "input_tokens": usage.get("input_tokens", 0),
-                "output_tokens": usage.get("output_tokens", 0),
-            }
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post(
+                    "https://api.anthropic.com/v1/messages",
+                    headers={
+                        "x-api-key": api_key,
+                        "anthropic-version": "2023-06-01",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": self._model_name,
+                        "max_tokens": 512,
+                        "system": system,
+                        "messages": [{"role": "user", "content": user_message}],
+                    },
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                usage = data.get("usage", {})
+                return {
+                    "text": data["content"][0]["text"],
+                    "model": data.get("model", self._model_name),
+                    "input_tokens": usage.get("input_tokens", 0),
+                    "output_tokens": usage.get("output_tokens", 0),
+                }
         except Exception:
             logger.exception("Anthropic call failed; using mock fallback response")
             return self._call_mock(user_message)

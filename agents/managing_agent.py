@@ -103,7 +103,7 @@ Database schema:
             return self._call_mock(user_intent)
 
         try:
-            client = OpenAI(api_key=api_key)
+            client = OpenAI(api_key=api_key, max_retries=0, timeout=8)
             response = client.chat.completions.create(
                 model="gpt-4o-mini",
                 temperature=0.1,
@@ -112,7 +112,6 @@ Database schema:
                     {"role": "system", "content": system},
                     {"role": "user", "content": user_intent},
                 ],
-                timeout=8,
             )
             return response.choices[0].message.content or ""
         except Exception:
@@ -126,24 +125,24 @@ Database schema:
         if not api_key:
             return self._call_mock(user_intent)
 
-        client = httpx.Client(timeout=20.0)
         try:
-            resp = client.post(
-                "https://api.anthropic.com/v1/messages",
-                headers={
-                    "x-api-key": api_key,
-                    "anthropic-version": "2023-06-01",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": settings.llm_model,
-                    "max_tokens": 256,
-                    "system": system,
-                    "messages": [{"role": "user", "content": user_intent}],
-                },
-            )
-            resp.raise_for_status()
-            return resp.json()["content"][0]["text"]
+            with httpx.Client(timeout=20.0) as client:
+                resp = client.post(
+                    "https://api.anthropic.com/v1/messages",
+                    headers={
+                        "x-api-key": api_key,
+                        "anthropic-version": "2023-06-01",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": settings.llm_model,
+                        "max_tokens": 256,
+                        "system": system,
+                        "messages": [{"role": "user", "content": user_intent}],
+                    },
+                )
+                resp.raise_for_status()
+                return resp.json()["content"][0]["text"]
         except Exception:
             logger.exception("Anthropic planning call failed; using mock planning fallback")
             return self._call_mock(user_intent)

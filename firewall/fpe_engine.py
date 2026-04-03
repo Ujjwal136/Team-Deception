@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import re
+from typing import Callable
 
 from ff3 import FF3Cipher
 
@@ -150,7 +151,7 @@ def decrypt_ifsc(value: str) -> str:
 
 
 # Mapping of entity type → encrypt function
-FPE_ENCRYPT_MAP: dict[str, callable] = {
+FPE_ENCRYPT_MAP: dict[str, Callable[[str], str]] = {
     "AADHAAR": encrypt_aadhaar,
     "PAN": encrypt_pan,
     "ACCOUNT_NO": encrypt_account_no,
@@ -158,7 +159,7 @@ FPE_ENCRYPT_MAP: dict[str, callable] = {
     "IFSC": encrypt_ifsc,
 }
 
-FPE_DECRYPT_MAP: dict[str, callable] = {
+FPE_DECRYPT_MAP: dict[str, Callable[[str], str]] = {
     "AADHAAR": decrypt_aadhaar,
     "PAN": decrypt_pan,
     "ACCOUNT_NO": decrypt_account_no,

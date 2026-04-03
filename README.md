@@ -18,7 +18,7 @@ Aegis is designed to reduce that risk with defense-in-depth:
 - Prompt-injection detection on ingress
 - PII stripping and format-preserving encryption
 - Strict SELECT-only database access
-- Tamper-evident audit events via Weilchain applet integration
+- Tamper-evident audit events via a local hash-chained ledger
 - Safe response synthesis over sanitized data
 
 ## End-to-End Flow
@@ -29,7 +29,7 @@ Client
   -> Ingress Firewall (Sentinel + Redactor)
   -> Managing Agent (LLM SQL planner with safety rails)
   -> SQLite Banking DB
-  -> Egress Firewall (Redactor + Weilchain commit)
+  -> Egress Firewall (Redactor + local blockchain audit commit)
   -> LLM Agent response synthesis
   -> JSON response to client
 ```
@@ -111,16 +111,16 @@ File: agents/banking_db.py
 
 SQLite-backed store with seeded customer data for demonstration and testing.
 
-### 5) Weilchain Audit Ledger
+### 5) Local Audit Blockchain
 
-File: firewall/weilchain.py
+File: firewall/audit_chain.py
 
 Current implementation behavior:
 
-- Uses official Weilliptic wallet SDK if available and configured
-- Commits audit message on-chain when key and SDK are ready
-- Falls back to in-memory local cache when unavailable
-- Preserves same API in both modes
+- Uses an internal, SQLite-backed blockchain-like ledger
+- Every audit event is stored as a block with a `prev_hash` and `block_hash`
+- Genesis block is created automatically at startup
+- Verification APIs detect tampering by recomputing hashes and chain links
 
 Connectivity metadata is exposed in /health and included in audit stats.
 
@@ -149,6 +149,7 @@ General questions (no DB rows) are answered with a dedicated banking-assistant p
 ### Chat and Firewall
 
 - POST /api/v1/chat
+- POST /api/v1/agents/link
 - POST /api/v1/firewall/ingress
 - POST /api/v1/firewall/egress
 
@@ -186,12 +187,11 @@ Example shape:
   "redactor": "loaded",
   "banking_db": "ready",
   "llm_agent": "ready",
-  "weilchain": {
+  "audit_chain": {
     "status": "online",
-    "backend": "weilchain_applet",
-    "sdk_available": true,
-    "key_configured": true,
-    "key_path": "...",
+    "backend": "local_blockchain",
+    "db_path": "...",
+    "writable": true,
     "error": ""
   }
 }
@@ -230,6 +230,17 @@ curl -X POST http://127.0.0.1:8000/api/v1/chat `
   -H "Content-Type: application/json" `
   -d '{"message":"What is the balance for customer CUST001?","session_id":"demo"}'
 ```
+
+### Agent Link (Ingress -> Managing Agent -> LLM Agent -> Egress)
+
+```powershell
+curl -X POST http://127.0.0.1:8000/api/v1/agents/link `
+  -H "Content-Type: application/json" `
+  -d '{"message":"What is the balance for customer CUST001?","session_id":"demo-link"}'
+```
+
+This endpoint applies the same firewall ingress and egress protections as `/api/v1/chat`,
+while exposing the direct chain between managing and LLM agents in one API call.
 
 ### Ingress Test
 
@@ -303,7 +314,8 @@ Defined in config.py and .env.example.
 
 - FPE_KEY
 - FPE_TWEAK
-- WEIL_KEY_PATH
+- AUDIT_CHAIN_DB_PATH
+- AUDIT_CHAIN_ASYNC_COMMIT
 
 ### Paths
 
@@ -313,11 +325,11 @@ Defined in config.py and .env.example.
 - REDACTOR_MODEL_PATH
 - NER_MODEL_PATH
 - DATABASE_PATH
-- WEIL_KEY_PATH
+- AUDIT_CHAIN_DB_PATH
 
 Notes:
 
-- If WEIL_KEY_PATH or SDK is missing, commits are cached locally and service remains operational.
+- Audit entries are persisted to the local blockchain database configured via `AUDIT_CHAIN_DB_PATH`.
 
 ## Training
 
@@ -359,7 +371,7 @@ Latest full end-to-end validation status:
 - Health check: PASS
 - Clean query path: PASS
 - Six demo scenarios: 6/6 PASS
-- Weilchain audit trail: PASS (`onchain=true` entries)
+- Local audit chain trail: PASS
 - Tamper verification: PASS
 - FPE roundtrip checks: PASS
 - Sentinel benchmark: 8/8 attacks blocked, 5/5 clean allowed
@@ -405,23 +417,21 @@ render.yaml is included with:
 |-- training/
 |-- tests/
 |-- frontend/
-|-- applet/
 |-- Deception/
 ```
 
 Notes:
 
-- Deception/ contains a mirrored/related project structure used for additional project artifacts.
+- Deception/ contains additional project artifacts and documentation.
 - The active runtime entrypoint in this workspace is main.py at repository root.
 
 ## Troubleshooting
 
-### Service starts but Weilchain is offline
+### Service starts but audit blockchain is unavailable
 
 Check:
 
-- weil-wallet dependency is installed
-- private key file exists at WEIL_KEY_PATH
+- AUDIT_CHAIN_DB_PATH points to a writable location
 - file permissions allow read
 
 Then verify:
@@ -430,7 +440,7 @@ Then verify:
 curl http://127.0.0.1:8000/health
 ```
 
-Look at health.weilchain fields (status, sdk_available, key_configured, error).
+Look at health.audit_chain fields (status, backend, db_path, writable, error).
 
 ### LLM calls are not using provider
 
@@ -447,7 +457,7 @@ Check startup logs for layer/model load status.
 ## Security Notes
 
 - Never use real customer production data in this repository.
-- Keep .env and private_key.wc out of source control.
+- Keep .env and local audit database files out of source control.
 - Rotate FPE keys and provider credentials regularly.
 - Restrict CORS in production (current code allows all origins).
 

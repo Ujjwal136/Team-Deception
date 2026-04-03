@@ -7,32 +7,32 @@ from uuid import uuid4
 
 from firewall.redactor import Redactor
 from firewall.sentinel import Sentinel
-from firewall.weilchain import Weilchain
+from firewall.audit_chain import AuditChain
 
 logger = logging.getLogger("aegis")
 
 
 class Interceptor:
-    def __init__(self, sentinel: Sentinel, redactor: Redactor, weilchain: Weilchain) -> None:
+    def __init__(self, sentinel: Sentinel, redactor: Redactor, audit_chain: AuditChain) -> None:
         self.sentinel = sentinel
         self.redactor = redactor
-        self.weilchain = weilchain
+        self.audit_chain = audit_chain
         is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(os.getenv("PYTEST_CURRENT_TEST"))
-        self._async_commit = (os.getenv("WEILCHAIN_ASYNC_COMMIT", "true").lower() == "true") and (not is_test_mode)
+        self._async_commit = (os.getenv("AUDIT_CHAIN_ASYNC_COMMIT", "true").lower() == "true") and (not is_test_mode)
 
     def _commit_event(self, **kwargs) -> None:
         is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(os.getenv("PYTEST_CURRENT_TEST"))
         if (not self._async_commit) or is_test_mode:
-            self.weilchain.commit(**kwargs)
+            self.audit_chain.commit(**kwargs)
             return
 
         def _runner() -> None:
             try:
-                self.weilchain.commit(**kwargs)
+                self.audit_chain.commit(**kwargs)
             except Exception:
-                logger.exception("Async Weilchain commit failed")
+                logger.exception("Async audit chain commit failed")
 
-        threading.Thread(target=_runner, name="weilchain-commit", daemon=True).start()
+        threading.Thread(target=_runner, name="audit-chain-commit", daemon=True).start()
 
     def ingress(self, prompt: str, session_id: str) -> dict:
         trace_id = str(uuid4())
@@ -51,6 +51,7 @@ class Interceptor:
                 "verdict": "BLOCKED",
                 "sanitized_prompt": "",
                 "threat_type": scan["threat_type"],
+                "layer_used": scan.get("layer_used", "HEURISTIC"),
                 "confidence": scan["confidence"],
             }
 
@@ -62,6 +63,7 @@ class Interceptor:
             "verdict": verdict,
             "sanitized_prompt": prompt_redacted["redacted_text"],
             "threat_type": scan["threat_type"],
+            "layer_used": scan.get("layer_used", "HEURISTIC"),
             "confidence": scan["confidence"],
         }
 

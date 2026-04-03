@@ -23,7 +23,7 @@ class Settings(BaseSettings):
     ner_model_path: str = "redactor_ner_model.joblib"
 
     database_path: str = "banking.db"
-    weil_key_path: str = "private_key.wc"
+    audit_chain_db_path: str = "audit_chain.db"
 
     @property
     def llm_provider(self) -> str:

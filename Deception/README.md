@@ -11,7 +11,7 @@ Key capabilities:
 - prompt injection and data-exfiltration detection (Sentinel)
 - PII redaction and FF3-1 format-preserving encryption (Redactor + FPE)
 - safe SQL planning + read-only query rails (Managing Agent + Banking DB)
-- tamper-evident security audit trail (Weilchain)
+- tamper-evident security audit trail (local hash-chained blockchain)
 - end-to-end API + frontend console for demo
 
 ### Team Artifacts Included

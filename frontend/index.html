@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Aegis Firewall Console</title>
+  <meta name="description" content="Aegis AI Firewall — real-time threat detection, PII redaction, and tamper-evident audit logging for banking AI systems.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -990,15 +991,15 @@
               <div class="status-line"><span>Entities</span><span>10 types monitored</span></div>
             </article>
 
-            <article class="status-card" id="card-weilchain">
+            <article class="status-card" id="card-audit-chain">
               <div class="status-title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M10 13a4 4 0 0 1 0-6l2-2a4 4 0 0 1 6 6l-1 1"></path><path d="M14 11a4 4 0 0 1 0 6l-2 2a4 4 0 0 1-6-6l1-1"></path></svg>
-                <span>WEILCHAIN</span>
+                <span>AUDIT CHAIN</span>
               </div>
-              <div class="status-line"><span>Status</span><span id="syWcStatus">--</span></div>
-              <div class="status-line"><span>Backend</span><span id="syWcBackend">WEILCHAIN APPLET</span></div>
-              <div class="status-line"><span>Key</span><span id="syWcKey">--</span></div>
-              <div class="status-line"><span>Last Block</span><span id="syWcBlock">—</span></div>
+              <div class="status-line"><span>Status</span><span id="syAuditStatus">--</span></div>
+              <div class="status-line"><span>Backend</span><span id="syAuditBackend">LOCAL BLOCKCHAIN</span></div>
+              <div class="status-line"><span>DB Path</span><span id="syAuditDb">--</span></div>
+              <div class="status-line"><span>Last Block</span><span id="syAuditBlock">—</span></div>
             </article>
 
             <article class="status-card" id="card-db">
@@ -1052,9 +1053,18 @@
 
   <script>
     (function () {
-      const API_BASE = window.location.hostname === 'localhost'
-        ? 'http://localhost:8000'
-        : window.location.origin;
+      const API_BASE = (() => {
+        if (window.location.protocol === 'file:') {
+          return 'http://127.0.0.1:8000';
+        }
+
+        const isLocalHost = window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost';
+        if (isLocalHost && window.location.port && window.location.port !== '8000') {
+          return 'http://127.0.0.1:8000';
+        }
+
+        return '';
+      })();
 
       const SESSION_ID = crypto.randomUUID();
       let activeTab = 'chat';
@@ -1315,7 +1325,7 @@
           setTyping(false);
           addMessage({
             kind: 'agent',
-            text: '⚠️ Server offline. Start with:\nuvicorn main:app --reload --port 8000',
+            text: '⚠️ Backend unavailable. Ensure the API server is running on http://127.0.0.1:8000.',
             time: Date.now()
           });
           sending = false;
@@ -1328,7 +1338,7 @@
           setTyping(false);
           addMessage({
             kind: 'agent',
-            text: '⚠️ Server offline. Start with:\nuvicorn main:app --reload --port 8000',
+            text: '⚠️ Backend error. Verify API server logs and try again.',
             time: Date.now()
           });
           sending = false;
@@ -1443,10 +1453,8 @@
 
           const eventPillClass = lowerEvent.includes('block') ? 'event-pill block' : 'event-pill redact';
           const trace = String(entry.trace_id || '');
-          const hash = String(entry.weilchain_hash || '');
-          const chainBadge = entry.onchain
-            ? '<span class="chain-pill onchain">⛓ ON-CHAIN</span>'
-            : '<span class="chain-pill local">💾 LOCAL</span>';
+          const hash = String(entry.block_hash || '');
+          const chainBadge = '<span class="chain-pill local">💾 LOCAL CHAIN</span>';
 
           rows.push(
             '<tr class="' + rowClass + '">' +
@@ -1470,13 +1478,12 @@
                 '<div class="detail-grid">' +
                   '<div class="detail-item"><b>trace_id</b>' + escapeHtml(trace || '--') + '</div>' +
                   '<div class="detail-item"><b>hash</b>' + escapeHtml(hash || '--') + '</div>' +
+                  '<div class="detail-item"><b>prev_hash</b>' + escapeHtml(entry.prev_hash || '--') + '</div>' +
+                  '<div class="detail-item"><b>block_index</b>' + escapeHtml(String(entry.block_index ?? '--')) + '</div>' +
                   '<div class="detail-item"><b>session_id</b>' + escapeHtml(entry.session_id || '--') + '</div>' +
                   '<div class="detail-item"><b>encrypted_fields</b>' + escapeHtml(enc) + '</div>' +
                   '<div class="detail-item"><b>redacted_fields</b>' + escapeHtml(red) + '</div>' +
-                  '<div class="detail-item"><b>block_height</b>' + escapeHtml(entry.block_height || '--') + '</div>' +
-                  '<div class="detail-item"><b>batch_id</b>' + escapeHtml(entry.batch_id || '--') + '</div>' +
-                  '<div class="detail-item"><b>tx_hash</b>' + escapeHtml(entry.tx_hash || '--') + '</div>' +
-                  '<div class="detail-item"><b>tx_idx</b>' + escapeHtml(entry.tx_idx || '--') + '</div>' +
+                  '<div class="detail-item"><b>backend</b>' + escapeHtml(entry.backend || '--') + '</div>' +
                 '</div>' +
               '</td>' +
             '</tr>'
@@ -1569,7 +1576,7 @@
           dom.lastHealthCheck.textContent = 'LAST HEALTH CHECK: ' + formatTime();
 
           const sentinel = h.sentinel || {};
-          const weilchain = h.weilchain || {};
+          const auditChain = h.audit_chain || {};
 
           const layerA = !!sentinel.layer_a;
           const layerB = !!sentinel.layer_b;
@@ -1584,17 +1591,17 @@
           document.getElementById('syRedactorFpe').innerHTML = '<span class="ok">● READY</span>';
           setCardState('card-redactor', redactorReady ? 'ready' : 'degraded');
 
-          const wcOnline = weilchain.status === 'online';
-          document.getElementById('syWcStatus').innerHTML = wcOnline ? '<span class="ok">● ONLINE</span>' : '<span class="bad">✕ OFFLINE</span>';
-          document.getElementById('syWcBackend').textContent = (String(weilchain.backend || 'WEILCHAIN APPLET')).toUpperCase();
-          document.getElementById('syWcKey').innerHTML = weilchain.key_configured ? '<span class="ok">● CONFIGURED</span>' : '<span class="bad">✕ MISSING</span>';
-          setCardState('card-weilchain', wcOnline ? 'ready' : 'error');
+          const auditOnline = String(auditChain.status || '').toLowerCase() === 'online';
+          document.getElementById('syAuditStatus').innerHTML = auditOnline ? '<span class="ok">● ONLINE</span>' : '<span class="bad">✕ OFFLINE</span>';
+          document.getElementById('syAuditBackend').textContent = (String(auditChain.backend || 'LOCAL BLOCKCHAIN')).toUpperCase();
+          document.getElementById('syAuditDb').textContent = String(auditChain.db_path || '--');
+          setCardState('card-audit-chain', auditOnline ? 'ready' : 'error');
 
           if (ledgerCache.length) {
-            const blockEntry = ledgerCache.find((x) => x.onchain && x.block_height);
-            document.getElementById('syWcBlock').textContent = blockEntry ? String(blockEntry.block_height) : '—';
+            const blockEntry = ledgerCache[0];
+            document.getElementById('syAuditBlock').textContent = blockEntry ? String(blockEntry.block_index ?? '—') : '—';
           } else {
-            document.getElementById('syWcBlock').textContent = '—';
+            document.getElementById('syAuditBlock').textContent = '—';
           }
 
           const dbReady = String(h.banking_db || '').toLowerCase() === 'ready';
@@ -1620,13 +1627,13 @@
           dom.headerHealth.textContent = 'FIREWALL OFFLINE';
           dom.lastHealthCheck.textContent = 'LAST HEALTH CHECK: ' + formatTime() + ' (OFFLINE)';
 
-          ['card-sentinel', 'card-redactor', 'card-weilchain', 'card-db', 'card-llm', 'card-fpe'].forEach((id) => setCardState(id, 'error'));
+          ['card-sentinel', 'card-redactor', 'card-audit-chain', 'card-db', 'card-llm', 'card-fpe'].forEach((id) => setCardState(id, 'error'));
           document.getElementById('syLayerA').innerHTML = '<span class="bad">✕ MISSING</span>';
           document.getElementById('syLayerB').innerHTML = '<span class="bad">✕ MISSING</span>';
           document.getElementById('syRedactorNer').innerHTML = '<span class="bad">✕ MISSING</span>';
           document.getElementById('syRedactorFpe').innerHTML = '<span class="bad">✕ ERROR</span>';
-          document.getElementById('syWcStatus').innerHTML = '<span class="bad">✕ OFFLINE</span>';
-          document.getElementById('syWcKey').innerHTML = '<span class="bad">✕ MISSING</span>';
+          document.getElementById('syAuditStatus').innerHTML = '<span class="bad">✕ OFFLINE</span>';
+          document.getElementById('syAuditDb').textContent = '--';
           document.getElementById('syDbStatus').innerHTML = '<span class="bad">✕ OFFLINE</span>';
           document.getElementById('syLlmStatus').innerHTML = '<span class="bad">✕ ERROR</span>';
           document.getElementById('syFpeKey').innerHTML = '<span class="bad">✕ MISSING</span>';
@@ -1671,7 +1678,7 @@
       bootstrapWelcome();
 
       fetchHealth(true);
-      setInterval(runPolling, 3000);
+      setInterval(runPolling, 10000);
 
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState !== 'visible') return;

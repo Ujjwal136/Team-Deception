@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -9,11 +11,13 @@ from fastapi.staticfiles import StaticFiles
 from agents import llm_agent, banking_db, managing_agent as ma
 from agents.managing_agent import QueryResult
 from config import settings
+from firewall.audit_chain import AuditChain
 from firewall.interceptor import Interceptor
 from firewall.redactor import Redactor
 from firewall.sentinel import Sentinel
-from firewall.weilchain import Weilchain
 from models.schemas import (
+    AgentLinkRequest,
+    AgentLinkResponse,
     ChatRequest,
     ChatResponse,
     FirewallEgressRequest,
@@ -23,28 +27,24 @@ from models.schemas import (
     HealthResponse,
 )
 
-
-app = FastAPI(title=settings.app_name)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 logger = logging.getLogger("aegis")
 
+BASE_DIR = Path(__file__).resolve().parent
+FRONTEND_DIR = BASE_DIR / "frontend"
+
 sentinel = Sentinel()
 redactor = Redactor()
-weilchain = Weilchain()
-interceptor = Interceptor(sentinel, redactor, weilchain)
+audit_chain = AuditChain()
+interceptor = Interceptor(sentinel, redactor, audit_chain)
 
 sentinel_loaded = sentinel.load()
 redactor_loaded = redactor.load()
 
 
-@app.on_event("startup")
-def log_startup_status() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # ── Startup ──
     logger.info("Aegis Firewall starting...")
 
     try:
@@ -76,12 +76,11 @@ def log_startup_status() -> None:
         logger.exception("FPE Engine failed to initialize")
 
     try:
-        _ = weilchain.stats()
-        weilchain.start_background_receipt_polling()
-        wc = weilchain.connectivity()
-        logger.info("Weilchain - %s (%s)", wc["status"].upper(), wc["backend"])
+        _ = audit_chain.stats()
+        ac = audit_chain.connectivity()
+        logger.info("Audit Chain - %s (%s)", ac["status"].upper(), ac["backend"])
     except Exception:
-        logger.exception("Weilchain status check failed")
+        logger.exception("Audit chain status check failed")
 
     try:
         rows = banking_db.execute_query("SELECT customer_id FROM customers LIMIT 100")
@@ -91,13 +90,19 @@ def log_startup_status() -> None:
 
     logger.info("Aegis Firewall ready")
 
+    yield
 
-@app.on_event("shutdown")
-def stop_background_jobs() -> None:
-    try:
-        weilchain.stop_background_receipt_polling()
-    except Exception:
-        logger.exception("Failed to stop Weilchain background poller")
+    # ── Shutdown ──
+    pass
+
+
+app = FastAPI(title=settings.app_name, lifespan=lifespan)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.post("/api/v1/chat", response_model=ChatResponse)
@@ -111,6 +116,8 @@ def chat(payload: ChatRequest) -> ChatResponse:
             answer="Please enter a valid banking query.",
             was_blocked=False,
             threat_type="none",
+            layer_used="HEURISTIC",
+            confidence=0.0,
             encrypted_fields=[],
             redactions=[],
         )
@@ -130,6 +137,8 @@ def chat(payload: ChatRequest) -> ChatResponse:
             answer=blocked_resp.answer,
             was_blocked=True,
             threat_type=ingress["threat_type"],
+            layer_used=ingress.get("layer_used", "HEURISTIC"),
+            confidence=float(ingress.get("confidence", 0.0)),
             encrypted_fields=[],
             redactions=[],
         )
@@ -152,11 +161,95 @@ def chat(payload: ChatRequest) -> ChatResponse:
 
     return ChatResponse(
         trace_id=ingress["trace_id"],
-        verdict="CLEAN",
+        verdict=egress["verdict"],
         response=egress["sanitized_payload"],
         answer=egress["sanitized_payload"],
         was_blocked=False,
         threat_type="none",
+        layer_used=ingress.get("layer_used", "HEURISTIC"),
+        confidence=float(ingress.get("confidence", 0.0)),
+        encrypted_fields=egress.get("encrypted_fields", []),
+        redactions=egress["redactions"],
+    )
+
+
+@app.post("/api/v1/agents/link", response_model=AgentLinkResponse)
+def link_agents(payload: AgentLinkRequest) -> AgentLinkResponse:
+    """Explicitly chain Firewall ingress -> ManagingAgent -> LLMAgent -> Firewall egress."""
+    if not payload.message.strip():
+        return AgentLinkResponse(
+            trace_id="none",
+            session_id=payload.session_id,
+            verdict="CLEAN",
+            was_blocked=False,
+            threat_type="none",
+            layer_used="HEURISTIC",
+            confidence=0.0,
+            sql_executed="N/A - empty input",
+            row_count=0,
+            success=False,
+            error="Please enter a valid banking query.",
+            answer="Please enter a valid banking query.",
+            encrypted_fields=[],
+            redactions=[],
+        )
+
+    ingress = interceptor.ingress(payload.message, payload.session_id)
+    logger.info("[agents/link][ingress] trace=%s verdict=%s", ingress["trace_id"], ingress["verdict"])
+
+    if ingress["verdict"] == "BLOCKED":
+        blocked_resp = llm_agent.handle_blocked(
+            trace_id=ingress["trace_id"],
+            threat_type=ingress["threat_type"],
+            session_id=payload.session_id,
+        )
+        return AgentLinkResponse(
+            trace_id=ingress["trace_id"],
+            session_id=payload.session_id,
+            verdict="BLOCKED",
+            was_blocked=True,
+            threat_type=ingress["threat_type"],
+            layer_used=ingress.get("layer_used", "HEURISTIC"),
+            confidence=float(ingress.get("confidence", 0.0)),
+            sql_executed="N/A - blocked by ingress firewall",
+            row_count=0,
+            success=False,
+            error="Blocked by firewall ingress.",
+            answer=blocked_resp.answer,
+            encrypted_fields=[],
+            redactions=[],
+        )
+
+    result: QueryResult = ma.plan_and_execute(ingress["sanitized_prompt"])
+    rows = result.raw_data if result.success else []
+
+    llm_response = llm_agent.synthesize(
+        user_prompt=payload.message,
+        sanitised_data=rows,
+        trace_id=ingress["trace_id"],
+        session_id=payload.session_id,
+    )
+    egress = interceptor.egress(ingress["trace_id"], payload.session_id, llm_response.answer)
+    logger.info(
+        "[agents/link][egress] trace=%s verdict=%s redactions=%s",
+        ingress["trace_id"],
+        egress["verdict"],
+        egress["redactions"],
+    )
+
+    return AgentLinkResponse(
+        trace_id=ingress["trace_id"],
+        session_id=payload.session_id,
+        verdict=egress["verdict"],
+        was_blocked=False,
+        threat_type="none",
+        layer_used=ingress.get("layer_used", "HEURISTIC"),
+        confidence=float(ingress.get("confidence", 0.0)),
+        sql_executed=result.sql_executed,
+        row_count=result.row_count,
+        success=result.success,
+        error=result.error,
+        answer=egress["sanitized_payload"],
         encrypted_fields=egress.get("encrypted_fields", []),
         redactions=egress["redactions"],
     )
@@ -176,12 +269,12 @@ def egress(payload: FirewallEgressRequest) -> FirewallEgressResponse:
 
 @app.get("/api/v1/audit/ledger")
 def ledger() -> list[dict]:
-    return weilchain.get_all()
+    return audit_chain.get_all()
 
 
 @app.get("/api/v1/audit/verify/{trace_id}")
 def verify(trace_id: str) -> dict:
-    result = weilchain.verify(trace_id)
+    result = audit_chain.verify(trace_id)
     if "error" in result:
         raise HTTPException(status_code=404, detail=result["error"])
     return result
@@ -189,15 +282,14 @@ def verify(trace_id: str) -> dict:
 
 @app.get("/api/v1/audit/stats")
 def audit_stats() -> dict:
-    stats = weilchain.stats()
-    wc = weilchain.connectivity()
-    stats["storage"] = "on-chain" if wc.get("status") == "online" else "offline-fallback"
+    stats = audit_chain.stats()
+    stats["storage"] = "local-blockchain"
     return stats
 
 
 @app.get("/api/v1/audit/verify_all")
 def verify_all() -> dict:
-    return weilchain.verify_all()
+    return audit_chain.verify_all()
 
 
 @app.get("/health", response_model=HealthResponse)
@@ -220,8 +312,8 @@ def health() -> HealthResponse:
         redactor="loaded" if redactor_loaded else "degraded",
         banking_db=banking_db_status,
         llm_agent="ready" if llm_agent is not None else "error",
-        weilchain=weilchain.connectivity(),
+        audit_chain=audit_chain.connectivity(),
     )
 
 
-app.mount("/", StaticFiles(directory="frontend", html=True), name="frontend")
+app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")

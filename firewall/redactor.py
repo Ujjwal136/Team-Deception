@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import logging
 import pickle
 import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+logger = logging.getLogger("aegis.redactor")
 
 from config import settings
 from firewall.fpe_engine import FPE_ENCRYPT_MAP
@@ -136,7 +139,7 @@ class Redactor:
                         if was_encrypted:
                             encrypted_fields.append(etype)
             except Exception:
-                pass
+                logger.exception("NER model prediction failed; falling back to regex-only redaction")
 
         # Regex fallback stays active regardless of model state for stronger safety.
         for pii_type, pattern in self._compiled_patterns.items():

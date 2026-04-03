@@ -1,5 +1,6 @@
 import sqlite3
 import re
+import threading
 
 from config import settings
 
@@ -24,12 +25,15 @@ _COLUMN_NAMES = (
 )
 
 _DANGEROUS = re.compile(
-    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE)\b", re.IGNORECASE
+    r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|EXEC|GRANT|REVOKE|ATTACH|DETACH)\b",
+    re.IGNORECASE,
 )
 
 
 class BankingDB:
     def __init__(self, db_path: str = settings.database_path):
+        self._db_path = db_path
+        self._lock = threading.Lock()
         # FastAPI handlers may run in different threads; this DB object is shared.
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
@@ -71,13 +75,17 @@ class BankingDB:
 
         if ";" in stripped:
             raise ValueError("Multiple statements are not allowed")
+        # Block SQL comment sequences that could hide injection payloads
+        if "--" in stripped or "/*" in stripped:
+            raise ValueError("SQL comments are not allowed")
         if not stripped.upper().startswith("SELECT"):
             raise ValueError("Only SELECT queries are allowed")
         if _DANGEROUS.search(stripped):
             raise ValueError("Prohibited SQL keyword detected")
 
-        rows = self._conn.execute(stripped).fetchall()
-        return [dict(row) for row in rows]
+        with self._lock:
+            rows = self._conn.execute(stripped).fetchall()
+            return [dict(row) for row in rows]
 
     def get_schema(self) -> str:
         """Return table schema description (no data rows)."""

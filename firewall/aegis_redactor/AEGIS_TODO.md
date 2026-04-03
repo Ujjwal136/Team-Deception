@@ -52,8 +52,8 @@
 
 ---
 
-## PHASE 6 — Firewall: Weilchain (Audit Trail)
-- [ ] Build `firewall/weilchain.py`
+## PHASE 6 — Firewall: Local Audit Blockchain (Audit Trail)
+- [ ] Build `firewall/audit_chain.py`
   - [ ] `commit(trace_id, session_id, event_type, threat_type)` → SHA-256 hash
   - [ ] `get_all()` — returns full ledger
   - [ ] `verify(entry)` — re-derives hash, detects tampering
@@ -65,7 +65,7 @@
 - [ ] Build `firewall/interceptor.py` — the sovereign gateway
   - [ ] **Ingress Gate**: Sentinel scan → block or allow + light redact prompt
   - [ ] **Egress Gate**: Redactor scan → strip PII from Managing Agent's DB response
-  - [ ] Weilchain commit on every BLOCK or REDACT event
+  - [ ] Audit-chain commit on every BLOCK or REDACT event
   - [ ] Attach `trace_id` to every request (links ingress ↔ egress in audit log)
 
 ---
@@ -80,7 +80,7 @@
   - [ ] `POST /api/v1/chat` — main end-to-end chat endpoint (UI calls this)
   - [ ] `POST /api/v1/firewall/ingress` — internal: Agent1 → Server
   - [ ] `POST /api/v1/firewall/egress` — internal: Agent2 → Server
-  - [ ] `GET  /api/v1/audit/ledger` — full Weilchain log
+  - [ ] `GET  /api/v1/audit/ledger` — full audit chain log
   - [ ] `GET  /api/v1/audit/verify/{trace_id}` — tamper check
   - [ ] `GET  /health` — system status
 
@@ -92,14 +92,14 @@
   - [ ] Input box + send button
   - [ ] **Live security panel** (sidebar): shows each message's firewall verdict
     - Green = CLEAN, Yellow = SUSPICIOUS, Red = BLOCKED
-  - [ ] **Weilchain feed**: live list of audit hashes as they are committed
+  - [ ] **Audit-chain feed**: live list of audit hashes as they are committed
   - [ ] Attack demo buttons: pre-loaded ShadowLeak prompts for the presentation
 
 ---
 
 ## PHASE 10 — Integration & Testing
 - [ ] End-to-end test: clean query flows correctly to LLM response
-- [ ] End-to-end test: ShadowLeak is blocked, Weilchain hash committed
+- [ ] End-to-end test: ShadowLeak is blocked, audit-chain hash committed
 - [ ] End-to-end test: egress PII is redacted, LLM never sees raw data
 - [ ] Verify audit `verify()` correctly detects a manually tampered entry
 - [ ] Run all 3 mock customers through the pipeline
@@ -120,6 +120,6 @@
 
 ```
 Phase 1 (Foundation) → 3 (Agent 2 DB) → 4 (Sentinel training) → 5 (Redactor)
-→ 6 (Weilchain) → 7 (Interceptor) → 2 (Agent 1 LLM) → 8 (FastAPI)
+→ 6 (Audit Chain) → 7 (Interceptor) → 2 (Agent 1 LLM) → 8 (FastAPI)
 → 9 (Frontend UI) → 10 (Testing) → 11 (Demo)
 ```

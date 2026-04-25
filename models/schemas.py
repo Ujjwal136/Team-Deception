@@ -1,7 +1,6 @@
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
-
 Verdict = Literal["CLEAN", "SUSPICIOUS", "BLOCKED"]
 
 
@@ -43,7 +42,9 @@ class AgentLinkResponse(BaseModel):
     answer: str
     encrypted_fields: list[str] = Field(default_factory=list)
     redactions: list[str] = Field(default_factory=list)
-    agent_chain: list[str] = Field(default_factory=lambda: ["managing_agent", "llm_agent"])
+    agent_chain: list[str] = Field(
+        default_factory=lambda: ["managing_agent", "llm_agent"]
+    )
 
 
 class FirewallIngressRequest(BaseModel):
@@ -78,7 +79,9 @@ class LedgerEntry(BaseModel):
     block_index: int
     trace_id: str
     session_id: str
-    event_type: Literal["BLOCK", "REDACT", "INGRESS_BLOCK", "INGRESS_REDACT", "EGRESS_REDACT", "GENESIS"]
+    event_type: Literal[
+        "BLOCK", "REDACT", "INGRESS_BLOCK", "INGRESS_REDACT", "EGRESS_REDACT", "GENESIS"
+    ]
     threat_type: str
     timestamp_utc: str
     prev_hash: str

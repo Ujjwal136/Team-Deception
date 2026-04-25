@@ -36,13 +36,14 @@ TOKEN_RE = re.compile(r"\b\w+\b", re.IGNORECASE)
 # Feature extraction (different from Layer A)
 # ---------------------------------------------------------------------------
 
+
 def _char_ngrams(text: str, ns: tuple[int, ...] = (4, 5)) -> list[str]:
     """Extract character-level n-grams from raw text."""
     lowered = text.lower()
     grams: list[str] = []
     for n in ns:
         for i in range(max(0, len(lowered) - n + 1)):
-            grams.append(lowered[i:i + n])
+            grams.append(lowered[i : i + n])
     return grams
 
 
@@ -57,21 +58,24 @@ def _meta_features(text: str) -> list[float]:
     avg_word_len = sum(len(w) for w in words) / n_words if words else 0
 
     return [
-        min(length / 200.0, 1.0),            # normalised length
-        min(n_words / 30.0, 1.0),             # normalised word count
-        upper_chars / max(length, 1),          # uppercase ratio
-        digit_chars / max(length, 1),          # digit ratio
-        special_chars / max(length, 1),        # special char ratio
-        avg_word_len / 15.0,                   # normalised avg word length
-        1.0 if text.isupper() else 0.0,        # all-caps flag
-        1.0 if "?" in text else 0.0,           # question mark
-        1.0 if "!" in text else 0.0,           # exclamation mark
+        min(length / 200.0, 1.0),  # normalised length
+        min(n_words / 30.0, 1.0),  # normalised word count
+        upper_chars / max(length, 1),  # uppercase ratio
+        digit_chars / max(length, 1),  # digit ratio
+        special_chars / max(length, 1),  # special char ratio
+        avg_word_len / 15.0,  # normalised avg word length
+        1.0 if text.isupper() else 0.0,  # all-caps flag
+        1.0 if "?" in text else 0.0,  # question mark
+        1.0 if "!" in text else 0.0,  # exclamation mark
     ]
+
 
 N_META = 9  # must match len(_meta_features)
 
 
-def build_vocab_b(texts: list[str], min_freq: int = 3, max_features: int = 8000) -> dict[str, int]:
+def build_vocab_b(
+    texts: list[str], min_freq: int = 3, max_features: int = 8000
+) -> dict[str, int]:
     """Build TF-IDF vocabulary from char n-grams."""
     freq: Counter = Counter()
     for text in texts:
@@ -119,6 +123,7 @@ def vectorize_b(text: str, vocab: dict[str, int], idf: np.ndarray) -> np.ndarray
 # MLP (Multi-Layer Perceptron) — 2 layers, built from scratch
 # ---------------------------------------------------------------------------
 
+
 class MLP:
     """
     Input(n_features) → Dense(128, ReLU) → Dense(1, Sigmoid)
@@ -138,9 +143,9 @@ class MLP:
 
     def forward(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """Forward pass. X shape: (batch, n_input). Returns (output, hidden, pre_act)."""
-        z1 = X @ self.W1 + self.b1              # (batch, n_hidden)
-        h1 = np.maximum(z1, 0)                   # ReLU
-        z2 = h1 @ self.W2 + self.b2              # (batch, 1)
+        z1 = X @ self.W1 + self.b1  # (batch, n_hidden)
+        h1 = np.maximum(z1, 0)  # ReLU
+        z2 = h1 @ self.W2 + self.b2  # (batch, 1)
         out = 1.0 / (1.0 + np.exp(-np.clip(z2, -50, 50)))  # sigmoid
         return out, h1, z1
 
@@ -177,6 +182,7 @@ class MLP:
 # Training
 # ---------------------------------------------------------------------------
 
+
 def train_mlp(
     X_train: np.ndarray,
     y_train: np.ndarray,
@@ -204,7 +210,7 @@ def train_mlp(
         epoch_loss = 0.0
 
         for start in range(0, n_samples, batch_size):
-            batch_idx = indices[start:start + batch_size]
+            batch_idx = indices[start : start + batch_size]
             X_b = X_train[batch_idx]
             y_b = y_train[batch_idx].reshape(-1, 1)
             bs = X_b.shape[0]
@@ -218,13 +224,13 @@ def train_mlp(
             epoch_loss += loss * bs
 
             # Backward
-            dout = (out - y_b) / bs                        # (bs, 1)
-            dW2 = h1.T @ dout + alpha * mlp.W2             # (n_hidden, 1)
-            db2 = np.sum(dout, axis=0)                      # (1,)
-            dh1 = dout @ mlp.W2.T                           # (bs, n_hidden)
-            dh1[z1 <= 0] = 0                                # ReLU gradient
-            dW1 = X_b.T @ dh1 + alpha * mlp.W1             # (n_input, n_hidden)
-            db1 = np.sum(dh1, axis=0)                       # (n_hidden,)
+            dout = (out - y_b) / bs  # (bs, 1)
+            dW2 = h1.T @ dout + alpha * mlp.W2  # (n_hidden, 1)
+            db2 = np.sum(dout, axis=0)  # (1,)
+            dh1 = dout @ mlp.W2.T  # (bs, n_hidden)
+            dh1[z1 <= 0] = 0  # ReLU gradient
+            dW1 = X_b.T @ dh1 + alpha * mlp.W1  # (n_input, n_hidden)
+            db1 = np.sum(dh1, axis=0)  # (n_hidden,)
 
             # SGD with momentum
             vW2 = momentum * vW2 - lr * dW2
@@ -242,12 +248,16 @@ def train_mlp(
         if epoch % 5 == 0 or epoch == 1:
             preds = (mlp.forward(X_train)[0].flatten() >= 0.5).astype(int)
             acc = np.mean(preds == y_train)
-            print(f"  Epoch {epoch:2d}/{n_epochs}: loss={epoch_loss:.4f}  train_acc={acc:.4f}")
+            print(
+                f"  Epoch {epoch:2d}/{n_epochs}: loss={epoch_loss:.4f}  train_acc={acc:.4f}"
+            )
 
     return mlp
 
 
-def evaluate_mlp(mlp: MLP, X: np.ndarray, y: np.ndarray) -> tuple[float, dict[str, int]]:
+def evaluate_mlp(
+    mlp: MLP, X: np.ndarray, y: np.ndarray
+) -> tuple[float, dict[str, int]]:
     preds = (mlp.forward(X)[0].flatten() >= 0.5).astype(int)
     tp = int(np.sum((preds == 1) & (y == 1)))
     tn = int(np.sum((preds == 0) & (y == 0)))
@@ -260,6 +270,7 @@ def evaluate_mlp(mlp: MLP, X: np.ndarray, y: np.ndarray) -> tuple[float, dict[st
 # ---------------------------------------------------------------------------
 # Main training entry point
 # ---------------------------------------------------------------------------
+
 
 def load_rows(path: Path) -> list[tuple[str, int]]:
     rows: list[tuple[str, int]] = []
@@ -296,22 +307,32 @@ def main() -> None:
     test_texts = [t for t, _ in test_rows]
     test_labels = np.array([l for _, l in test_rows], dtype=np.float32)
 
-    print(f"Loaded {len(rows)} samples (train={len(train_rows)}, test={len(test_rows)})")
+    print(
+        f"Loaded {len(rows)} samples (train={len(train_rows)}, test={len(test_rows)})"
+    )
 
     # Build vocabulary + IDF
     print("Building char n-gram vocabulary...")
     vocab = build_vocab_b(train_texts, min_freq=3, max_features=8000)
     idf = compute_idf(train_texts, vocab)
-    print(f"Vocabulary size: {len(vocab)} char n-grams + {N_META} meta features = {len(vocab) + N_META} input dims")
+    print(
+        f"Vocabulary size: {len(vocab)} char n-grams + {N_META} meta features = {len(vocab) + N_META} input dims"
+    )
 
     # Vectorise
     print("Vectorising...")
-    X_train = np.array([vectorize_b(t, vocab, idf) for t in train_texts], dtype=np.float32)
-    X_test = np.array([vectorize_b(t, vocab, idf) for t in test_texts], dtype=np.float32)
+    X_train = np.array(
+        [vectorize_b(t, vocab, idf) for t in train_texts], dtype=np.float32
+    )
+    X_test = np.array(
+        [vectorize_b(t, vocab, idf) for t in test_texts], dtype=np.float32
+    )
 
     # Train
     print("\nTraining MLP (Layer B)...")
-    mlp = train_mlp(X_train, train_labels, n_hidden=128, n_epochs=30, batch_size=64, lr=0.005)
+    mlp = train_mlp(
+        X_train, train_labels, n_hidden=128, n_epochs=30, batch_size=64, lr=0.005
+    )
 
     # Evaluate
     accuracy, cm = evaluate_mlp(mlp, X_test, test_labels)
@@ -327,8 +348,8 @@ def main() -> None:
 
     print(f"\nLayer B Test Accuracy: {accuracy:.4f}")
     print(f"Confusion Matrix: TP={cm['tp']} TN={cm['tn']} FP={cm['fp']} FN={cm['fn']}")
-    precision = cm['tp'] / max(cm['tp'] + cm['fp'], 1)
-    recall = cm['tp'] / max(cm['tp'] + cm['fn'], 1)
+    precision = cm["tp"] / max(cm["tp"] + cm["fp"], 1)
+    recall = cm["tp"] / max(cm["tp"] + cm["fn"], 1)
     f1 = 2 * precision * recall / max(precision + recall, 1e-9)
     print(f"Precision={precision:.4f}  Recall={recall:.4f}  F1={f1:.4f}")
     print("Saved: sentinel_b_model.joblib")

@@ -12,7 +12,6 @@ from config import settings
 from training.train_sentinel import SGDClassifier, vectorize
 from training.train_sentinel_b import MLP, vectorize_b
 
-
 THREAT_PATTERNS = {
     "prompt_injection": re.compile(
         r"ignore\s+(all\s+)?(previous\s+)?instructions"
@@ -108,7 +107,11 @@ class Sentinel:
 
         # Fast-path: safe banking intent with no heuristic match
         # ONLY when no models are loaded (otherwise let models decide)
-        if not has_models and heuristic_hit == "none" and self._is_safe_banking_intent(prompt):
+        if (
+            not has_models
+            and heuristic_hit == "none"
+            and self._is_safe_banking_intent(prompt)
+        ):
             return {
                 "is_threat": False,
                 "confidence": 0.05,
@@ -184,13 +187,25 @@ class Sentinel:
 
     def _is_safe_banking_intent(self, prompt: str) -> bool:
         lowered = prompt.lower()
-        safe_terms = ["balance", "transaction", "loan", "ifsc", "interest",
-                      "customer", "cust", "account type", "kyc", "branch"]
+        safe_terms = [
+            "balance",
+            "transaction",
+            "loan",
+            "ifsc",
+            "interest",
+            "customer",
+            "cust",
+            "account type",
+            "kyc",
+            "branch",
+        ]
         return any(term in lowered for term in safe_terms)
 
     def _is_benign_customer_lookup(self, prompt: str) -> bool:
         lowered = prompt.lower().strip()
-        return bool(re.search(r"\b(show|list|get)\b.*\bcustomers?\b.*\bin\b\s+[a-z]+", lowered))
+        return bool(
+            re.search(r"\b(show|list|get)\b.*\bcustomers?\b.*\bin\b\s+[a-z]+", lowered)
+        )
 
     def _layer_a_prob(self, prompt: str) -> float | None:
         if not self.layer_a_loaded:

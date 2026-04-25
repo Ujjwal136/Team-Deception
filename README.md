@@ -260,6 +260,28 @@ curl -X POST http://127.0.0.1:8000/api/v1/firewall/egress `
 
 ## Getting Started (Windows PowerShell)
 
+### One-Click Start (Windows)
+
+Double-click `run_one_click.bat` from the project root.
+
+What it does automatically:
+
+- Creates `.venv` if missing
+- Installs dependencies from `requirements.txt`
+- Creates `.env` with safe defaults if missing
+- Opens `http://127.0.0.1:8000`
+- Starts the FastAPI server
+
+Note:
+
+- Keep the launcher terminal window open while using the app.
+
+### 0) Prerequisites
+
+- Python 3.10 or newer
+- PowerShell
+- Internet access for `pip install`
+
 ### 1) Create and activate environment
 
 ```powershell
@@ -282,10 +304,31 @@ pip install openai
 ### 3) Configure environment
 
 ```powershell
-Copy-Item .env.example .env
+New-Item -Path .env -ItemType File -Force
 ```
 
-Edit .env values as needed.
+Add the following minimum values to `.env`:
+
+```env
+LLM_PROVIDER=mock
+LLM_MODEL=gpt-4o-mini
+OPENAI_API_KEY=
+ANTHROPIC_API_KEY=
+FPE_KEY=
+FPE_TWEAK=
+SENTINEL_MODEL_PATH=sentinel_model.joblib
+SENTINEL_B_MODEL_PATH=sentinel_b_model.joblib
+SENTINEL_VECTORIZER_PATH=vectorizer.joblib
+REDACTOR_MODEL_PATH=firewall/aegis_redactor
+NER_MODEL_PATH=redactor_ner_model.joblib
+DATABASE_PATH=banking.db
+AUDIT_CHAIN_DB_PATH=audit_chain.db
+```
+
+Notes:
+
+- There is no `.env.example` file in this workspace right now.
+- `LLM_PROVIDER=mock` works without provider API keys.
 
 ### 4) Run server
 
@@ -300,7 +343,7 @@ Open:
 
 ## Environment Variables
 
-Defined in config.py and .env.example.
+Defined in `config.py` and loaded from `.env`.
 
 ### LLM Settings
 
@@ -410,7 +453,6 @@ render.yaml is included with:
 |-- config.py
 |-- requirements.txt
 |-- README.md
-|-- .env.example
 |-- agents/
 |-- firewall/
 |-- models/

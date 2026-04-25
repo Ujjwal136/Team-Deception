@@ -49,19 +49,28 @@ async def lifespan(app: FastAPI):
 
     try:
         layer_a = sentinel.layer_a_loaded
-        logger.info("Sentinel Layer A (SGD) - %s", "LOADED" if layer_a else "NOT AVAILABLE (fallback mode)")
+        logger.info(
+            "Sentinel Layer A (SGD) - %s",
+            "LOADED" if layer_a else "NOT AVAILABLE (fallback mode)",
+        )
     except Exception:
         logger.exception("Sentinel Layer A status check failed")
 
     try:
         layer_b = sentinel.layer_b_loaded
-        logger.info("Sentinel Layer B (DistilBERT) - %s", "LOADED" if layer_b else "NOT AVAILABLE (fallback mode)")
+        logger.info(
+            "Sentinel Layer B (DistilBERT) - %s",
+            "LOADED" if layer_b else "NOT AVAILABLE (fallback mode)",
+        )
     except Exception:
         logger.exception("Sentinel Layer B status check failed")
 
     try:
         has_ner = redactor.ner_model is not None
-        logger.info("Redactor NER (DistilBERT) - %s", "LOADED" if has_ner else "NOT AVAILABLE (fallback mode)")
+        logger.info(
+            "Redactor NER (DistilBERT) - %s",
+            "LOADED" if has_ner else "NOT AVAILABLE (fallback mode)",
+        )
     except Exception:
         logger.exception("Redactor NER status check failed")
 
@@ -122,9 +131,13 @@ def chat(payload: ChatRequest) -> ChatResponse:
             redactions=[],
         )
     ingress = interceptor.ingress(payload.message, payload.session_id)
-    logger.info("[ingress] trace=%s verdict=%s", ingress["trace_id"], ingress["verdict"])
+    logger.info(
+        "[ingress] trace=%s verdict=%s", ingress["trace_id"], ingress["verdict"]
+    )
     if ingress["verdict"] == "BLOCKED":
-        logger.warning("[blocked] trace=%s threat=%s", ingress["trace_id"], ingress["threat_type"])
+        logger.warning(
+            "[blocked] trace=%s threat=%s", ingress["trace_id"], ingress["threat_type"]
+        )
         blocked_resp = llm_agent.handle_blocked(
             trace_id=ingress["trace_id"],
             threat_type=ingress["threat_type"],
@@ -156,8 +169,15 @@ def chat(payload: ChatRequest) -> ChatResponse:
         trace_id=ingress["trace_id"],
         session_id=payload.session_id,
     )
-    egress = interceptor.egress(ingress["trace_id"], payload.session_id, agent_resp.answer)
-    logger.info("[egress] trace=%s verdict=%s redactions=%s", ingress["trace_id"], egress["verdict"], egress["redactions"])
+    egress = interceptor.egress(
+        ingress["trace_id"], payload.session_id, agent_resp.answer
+    )
+    logger.info(
+        "[egress] trace=%s verdict=%s redactions=%s",
+        ingress["trace_id"],
+        egress["verdict"],
+        egress["redactions"],
+    )
 
     return ChatResponse(
         trace_id=ingress["trace_id"],
@@ -195,7 +215,11 @@ def link_agents(payload: AgentLinkRequest) -> AgentLinkResponse:
         )
 
     ingress = interceptor.ingress(payload.message, payload.session_id)
-    logger.info("[agents/link][ingress] trace=%s verdict=%s", ingress["trace_id"], ingress["verdict"])
+    logger.info(
+        "[agents/link][ingress] trace=%s verdict=%s",
+        ingress["trace_id"],
+        ingress["verdict"],
+    )
 
     if ingress["verdict"] == "BLOCKED":
         blocked_resp = llm_agent.handle_blocked(
@@ -229,7 +253,9 @@ def link_agents(payload: AgentLinkRequest) -> AgentLinkResponse:
         trace_id=ingress["trace_id"],
         session_id=payload.session_id,
     )
-    egress = interceptor.egress(ingress["trace_id"], payload.session_id, llm_response.answer)
+    egress = interceptor.egress(
+        ingress["trace_id"], payload.session_id, llm_response.answer
+    )
     logger.info(
         "[agents/link][egress] trace=%s verdict=%s redactions=%s",
         ingress["trace_id"],
@@ -263,7 +289,9 @@ def ingress(payload: FirewallIngressRequest) -> FirewallIngressResponse:
 
 @app.post("/api/v1/firewall/egress", response_model=FirewallEgressResponse)
 def egress(payload: FirewallEgressRequest) -> FirewallEgressResponse:
-    result = interceptor.egress(payload.trace_id, payload.session_id, str(payload.payload))
+    result = interceptor.egress(
+        payload.trace_id, payload.session_id, str(payload.payload)
+    )
     return FirewallEgressResponse(**result)
 
 

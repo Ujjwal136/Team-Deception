@@ -60,8 +60,14 @@ class Redactor:
             model_dir = Path(settings.redactor_model_path)
             # Validate model directory structure so path mismatches are visible at startup.
             required = ["config.json", "tokenizer.json"]
-            has_weights = (model_dir / "model.safetensors").exists() or (model_dir / "pytorch_model.bin").exists()
-            if model_dir.exists() and all((model_dir / name).exists() for name in required) and has_weights:
+            has_weights = (model_dir / "model.safetensors").exists() or (
+                model_dir / "pytorch_model.bin"
+            ).exists()
+            if (
+                model_dir.exists()
+                and all((model_dir / name).exists() for name in required)
+                and has_weights
+            ):
                 self.ner_model = None
                 return False
             self.ner_model = None
@@ -139,17 +145,21 @@ class Redactor:
                         if was_encrypted:
                             encrypted_fields.append(etype)
             except Exception:
-                logger.exception("NER model prediction failed; falling back to regex-only redaction")
+                logger.exception(
+                    "NER model prediction failed; falling back to regex-only redaction"
+                )
 
         # Regex fallback stays active regardless of model state for stronger safety.
         for pii_type, pattern in self._compiled_patterns.items():
             match = pattern.search(redacted)
             if match:
+
                 def _replace(m: re.Match, pt: str = pii_type) -> str:
                     replacement, was_encrypted = _fpe_or_redact(pt, m.group(0))
                     if was_encrypted and pt not in encrypted_fields:
                         encrypted_fields.append(pt)
                     return replacement
+
                 redacted = pattern.sub(_replace, redacted)
                 redactions.append(pii_type)
 

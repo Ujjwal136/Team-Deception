@@ -13,15 +13,23 @@ logger = logging.getLogger("aegis")
 
 
 class Interceptor:
-    def __init__(self, sentinel: Sentinel, redactor: Redactor, audit_chain: AuditChain) -> None:
+    def __init__(
+        self, sentinel: Sentinel, redactor: Redactor, audit_chain: AuditChain
+    ) -> None:
         self.sentinel = sentinel
         self.redactor = redactor
         self.audit_chain = audit_chain
-        is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(os.getenv("PYTEST_CURRENT_TEST"))
-        self._async_commit = (os.getenv("AUDIT_CHAIN_ASYNC_COMMIT", "true").lower() == "true") and (not is_test_mode)
+        is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(
+            os.getenv("PYTEST_CURRENT_TEST")
+        )
+        self._async_commit = (
+            os.getenv("AUDIT_CHAIN_ASYNC_COMMIT", "true").lower() == "true"
+        ) and (not is_test_mode)
 
     def _commit_event(self, **kwargs) -> None:
-        is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(os.getenv("PYTEST_CURRENT_TEST"))
+        is_test_mode = os.getenv("TEST_MODE", "").lower() == "true" or bool(
+            os.getenv("PYTEST_CURRENT_TEST")
+        )
         if (not self._async_commit) or is_test_mode:
             self.audit_chain.commit(**kwargs)
             return
@@ -78,8 +86,11 @@ class Interceptor:
                 layer_used="NER+REGEX",
                 confidence=1.0,
                 encrypted_fields=result.get("encrypted_fields", []),
-                redacted_fields=[r for r in result["redactions"]
-                                 if r not in result.get("encrypted_fields", [])],
+                redacted_fields=[
+                    r
+                    for r in result["redactions"]
+                    if r not in result.get("encrypted_fields", [])
+                ],
                 trace_id=trace_id,
             )
         return {

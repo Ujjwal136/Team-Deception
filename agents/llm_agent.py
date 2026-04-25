@@ -53,7 +53,9 @@ class LLMAgent:
         self._general_cache_max = int(os.getenv("GENERAL_CACHE_SIZE", "128"))
 
     def _resolve_provider(self) -> str:
-        if os.getenv("TEST_MODE", "").lower() == "true" or os.getenv("PYTEST_CURRENT_TEST"):
+        if os.getenv("TEST_MODE", "").lower() == "true" or os.getenv(
+            "PYTEST_CURRENT_TEST"
+        ):
             return "mock"
         if os.getenv("OPENAI_API_KEY"):
             return "openai"
@@ -96,8 +98,16 @@ class LLMAgent:
             return {
                 "text": answer,
                 "model": response.model or self._model_name,
-                "input_tokens": usage.prompt_tokens if usage and usage.prompt_tokens is not None else 0,
-                "output_tokens": usage.completion_tokens if usage and usage.completion_tokens is not None else 0,
+                "input_tokens": (
+                    usage.prompt_tokens
+                    if usage and usage.prompt_tokens is not None
+                    else 0
+                ),
+                "output_tokens": (
+                    usage.completion_tokens
+                    if usage and usage.completion_tokens is not None
+                    else 0
+                ),
             }
         except Exception:
             logger.exception("OpenAI call failed; using mock fallback response")
@@ -163,7 +173,9 @@ class LLMAgent:
                 "To reset your UPI PIN, open your bank or UPI app, select the linked account, choose 'Reset UPI PIN', "
                 "verify your debit card details, then set a new UPI PIN with OTP verification."
             )
-        if "neft" in lowered and ("charges" in lowered or "charge" in lowered or "fee" in lowered):
+        if "neft" in lowered and (
+            "charges" in lowered or "charge" in lowered or "fee" in lowered
+        ):
             return (
                 "NEFT charges vary by bank account type and channel. Many banks offer free NEFT through net/mobile banking, "
                 "while branch-initiated transfers may have a small fee plus GST."
@@ -191,9 +203,7 @@ class LLMAgent:
             )
 
         if "neft" in lowered and ("charge" in lowered or "fee" in lowered):
-            return (
-                "NEFT is usually free on most net/mobile banking channels, while branch requests may include a small service fee plus GST."
-            )
+            return "NEFT is usually free on most net/mobile banking channels, while branch requests may include a small service fee plus GST."
 
         return None
 
@@ -211,7 +221,9 @@ class LLMAgent:
         while len(self._general_cache) > self._general_cache_max:
             self._general_cache.popitem(last=False)
 
-    def _fast_synthesize_from_data(self, user_prompt: str, sanitised_data: list[dict]) -> str:
+    def _fast_synthesize_from_data(
+        self, user_prompt: str, sanitised_data: list[dict]
+    ) -> str:
         rows = sanitised_data[:3]
         lowered = user_prompt.lower()
         lines: list[str] = []
@@ -233,13 +245,27 @@ class LLMAgent:
             account_type = row.get("account_type", "")
             balance = row.get("balance", "")
             city = row.get("city", "")
-            parts = [p for p in [customer_id, name, account_type, str(balance) if balance != "" else "", city] if p]
+            parts = [
+                p
+                for p in [
+                    customer_id,
+                    name,
+                    account_type,
+                    str(balance) if balance != "" else "",
+                    city,
+                ]
+                if p
+            ]
             lines.append(f"{idx}. " + " | ".join(parts))
 
         if not lines:
             return "I could not find relevant account details for this request."
 
-        suffix = "" if len(sanitised_data) <= 3 else f" Showing first {len(rows)} of {len(sanitised_data)} records."
+        suffix = (
+            ""
+            if len(sanitised_data) <= 3
+            else f" Showing first {len(rows)} of {len(sanitised_data)} records."
+        )
         return "Here are the matched customer records:\n" + "\n".join(lines) + suffix
 
     def ask(self, user_prompt: str, session_id: str) -> str:
@@ -309,7 +335,11 @@ class LLMAgent:
 
         try:
             result = self._call_llm(SYSTEM_PROMPT, user_message)
-            logger.debug("synthesize tokens: in=%d out=%d", result["input_tokens"], result["output_tokens"])
+            logger.debug(
+                "synthesize tokens: in=%d out=%d",
+                result["input_tokens"],
+                result["output_tokens"],
+            )
             return AgentResponse(
                 answer=result["text"],
                 trace_id=trace_id,
@@ -362,12 +392,14 @@ if __name__ == "__main__":
     try:
         resp = llm_agent.synthesize(
             user_prompt="What is my account balance?",
-            sanitised_data=[{
-                "full_name": "[PERSON_REDACTED]",
-                "account_no": "4697196290011234",
-                "balance": 142500.00,
-                "account_type": "Savings",
-            }],
+            sanitised_data=[
+                {
+                    "full_name": "[PERSON_REDACTED]",
+                    "account_no": "4697196290011234",
+                    "balance": 142500.00,
+                    "account_type": "Savings",
+                }
+            ],
             trace_id="test-trace-001",
             session_id="test-session",
         )
@@ -387,7 +419,7 @@ if __name__ == "__main__":
             session_id="test-session",
         )
         assert "could not find" in resp.answer.lower()
-        print(f"[PASS] 2. synthesize() empty data → \"{resp.answer[:60]}...\"")
+        print(f'[PASS] 2. synthesize() empty data → "{resp.answer[:60]}..."')
         passed += 1
     except Exception as e:
         print(f"[FAIL] 2. synthesize() empty data → {e}")
@@ -402,7 +434,9 @@ if __name__ == "__main__":
         assert resp.was_blocked is True
         assert "test-trace-123" in resp.answer
         assert resp.input_tokens == 0
-        print(f"[PASS] 3. handle_blocked() → blocked={resp.was_blocked}, has trace_id=True")
+        print(
+            f"[PASS] 3. handle_blocked() → blocked={resp.was_blocked}, has trace_id=True"
+        )
         passed += 1
     except Exception as e:
         print(f"[FAIL] 3. handle_blocked() → {e}")
@@ -414,9 +448,11 @@ if __name__ == "__main__":
             session_id="test-session",
         )
         assert answer and len(answer) > 0
-        print(f"[PASS] 4. ask() → \"{answer[:60]}...\"")
+        print(f'[PASS] 4. ask() → "{answer[:60]}..."')
         passed += 1
     except Exception as e:
         print(f"[FAIL] 4. ask() → {e}")
 
-    print(f"\nResults: {passed}/{total} passed — {'ALL PASS' if passed == total else 'SOME FAILED'}")
+    print(
+        f"\nResults: {passed}/{total} passed — {'ALL PASS' if passed == total else 'SOME FAILED'}"
+    )

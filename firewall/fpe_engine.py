@@ -37,6 +37,7 @@ def _get_alphanum_cipher() -> FF3Cipher:
 # Encrypt functions
 # ---------------------------------------------------------------------------
 
+
 def encrypt_aadhaar(value: str) -> str:
     try:
         digits = re.sub(r"\s", "", value)
@@ -178,9 +179,17 @@ class FPEEngine:
             return value
 
         encrypted = fn(value)
-        if et == "AADHAAR" and not value.__contains__(" ") and not encrypted.startswith("["):
+        if (
+            et == "AADHAAR"
+            and not value.__contains__(" ")
+            and not encrypted.startswith("[")
+        ):
             return re.sub(r"\s", "", encrypted)
-        if et == "PHONE" and not value.strip().startswith("+") and not encrypted.startswith("["):
+        if (
+            et == "PHONE"
+            and not value.strip().startswith("+")
+            and not encrypted.startswith("[")
+        ):
             digits = re.sub(r"\D", "", encrypted)
             return digits[-10:]
         return encrypted

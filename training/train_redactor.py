@@ -17,8 +17,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-
 # ─── Feature extraction ──────────────────────────────────────────────────────
+
 
 def word_shape(word: str) -> str:
     """Map word to shape: 'Xxxxx', 'dddd', 'x.x@x', etc."""
@@ -101,13 +101,20 @@ def extract_features(tokens: list[str], idx: int, prev_label: str) -> dict[str, 
 
 # ─── Averaged Perceptron ──────────────────────────────────────────────────────
 
+
 class AveragedPerceptron:
     """Multi-class averaged perceptron classifier."""
 
     def __init__(self) -> None:
-        self.weights: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-        self._totals: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
-        self._timestamps: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+        self.weights: dict[str, dict[str, float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        self._totals: dict[str, dict[str, float]] = defaultdict(
+            lambda: defaultdict(float)
+        )
+        self._timestamps: dict[str, dict[str, int]] = defaultdict(
+            lambda: defaultdict(int)
+        )
         self._step: int = 0
         self.classes: set[str] = set()
 
@@ -146,6 +153,7 @@ class AveragedPerceptron:
 
 
 # ─── NER Tagger ───────────────────────────────────────────────────────────────
+
 
 class NERTagger:
     """Greedy left-to-right NER tagger using Averaged Perceptron."""
@@ -192,6 +200,7 @@ class NERTagger:
 
 
 # ─── Evaluation ───────────────────────────────────────────────────────────────
+
 
 def evaluate(tagger: NERTagger, samples: list[dict]) -> dict:
     """Compute per-entity-type precision, recall, F1 and overall accuracy."""
@@ -243,12 +252,15 @@ def evaluate(tagger: NERTagger, samples: list[dict]) -> dict:
     micro_rec = total_tp / max(total_tp + total_fn, 1)
     micro_f1 = 2 * micro_prec * micro_rec / max(micro_prec + micro_rec, 1e-9)
     print(f"  {'-'*15} {'-'*8} {'-'*8} {'-'*8} {'-'*8}")
-    print(f"  {'MICRO AVG':<15} {micro_prec:>8.4f} {micro_rec:>8.4f} {micro_f1:>8.4f} {total_tp+total_fn:>8}")
+    print(
+        f"  {'MICRO AVG':<15} {micro_prec:>8.4f} {micro_rec:>8.4f} {micro_f1:>8.4f} {total_tp+total_fn:>8}"
+    )
 
     return {"token_accuracy": token_acc, "micro_f1": micro_f1}
 
 
 # ─── Main ─────────────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     dataset_path = Path("aegis_ner_dataset.json")

@@ -4,24 +4,184 @@ import threading
 
 from config import settings
 
-
 SEED_CUSTOMERS = [
-    ("CUST001", "Arjun Mehta",   "2345 6789 0123", "ABCPM1234D", "914010012345678", "HDFC0001234", "arjun.mehta@oksbi",   "+91 9876543210", "arjun42@gmail.com",     "15/04/1988", "Savings", 142500.00,  "Mumbai",    "Verified"),
-    ("CUST002", "Priya Nair",    "9876 5432 1098", "DXQPS5678K", "50100023456789",  "SBIN0005943", "priya.nair@ybl",      "+91 9123456780", "priya.nair@yahoo.in",   "22/09/1993", "Savings", 87320.50,   "Chennai",   "Verified"),
-    ("CUST003", "Rahul Singh",   "3456 7890 1234", "FGHRS9012L", "60120034567890",  "ICIC0001234", "rahul.singh@okaxis",  "+91 9234567891", "rahul99@outlook.com",   "07/12/1985", "Current", 523100.00,  "Delhi",     "Verified"),
-    ("CUST004", "Deepa Iyer",    "4567 8901 2345", "HIJDT3456M", "70130045678901",  "UTIB0000123", "deepa.iyer@paytm",    "+91 9345678902", "deepa.iyer@gmail.com",  "30/06/1990", "Savings", 34750.75,   "Bangalore", "Verified"),
-    ("CUST005", "Vikram Patel",  "5678 9012 3456", "KLMUV7890N", "80140056789012",  "PUNB0123456", "vikram.patel@upi",    "+91 9456789013", "vpatel@rediffmail.com", "18/03/1978", "NRI",     980000.00,  "Ahmedabad", "Verified"),
-    ("CUST006", "Sneha Sharma",  "6789 0123 4567", "NOPWX2345O", "90150067890123",  "BARB0001234", "sneha.sharma@oksbi",  "+91 9567890124", "sneha22@gmail.com",     "25/11/1995", "Savings", 12400.00,   "Jaipur",    "Pending"),
-    ("CUST007", "Kiran Reddy",   "7890 1234 5678", "PQRYZ6789P", "10160078901234",  "CNRB0001234", "kiran.reddy@ybl",     "+91 9678901235", "kiran.reddy@gmail.com", "14/08/1982", "Current", 275000.00,  "Hyderabad", "Verified"),
-    ("CUST008", "Meera Pillai",  "8901 2345 6789", "STUAB1234Q", "20170089012345",  "KKBK0001234", "meera.pillai@okaxis", "+91 9789012346", "meerap@yahoo.co.in",    "03/02/1991", "Savings", 67890.25,   "Kochi",     "Verified"),
-    ("CUST009", "Rohit Gupta",   "9012 3456 7890", "VWXCD5678R", "30180090123456",  "HDFC0002345", "rohit.gupta@paytm",   "+91 9890123457", "rohit.gupta@gmail.com", "20/07/1987", "Savings", 195000.00,  "Lucknow",   "Verified"),
-    ("CUST010", "Ananya Bose",   "0123 4567 8901", "YZAEF9012S", "40190001234567",  "SBIN0012345", "ananya.bose@upi",     "+91 9901234568", "ananya.bose@gmail.com", "11/05/1999", "Savings", 28150.00,   "Kolkata",   "Verified"),
+    (
+        "CUST001",
+        "Arjun Mehta",
+        "2345 6789 0123",
+        "ABCPM1234D",
+        "914010012345678",
+        "HDFC0001234",
+        "arjun.mehta@oksbi",
+        "+91 9876543210",
+        "arjun42@gmail.com",
+        "15/04/1988",
+        "Savings",
+        142500.00,
+        "Mumbai",
+        "Verified",
+    ),
+    (
+        "CUST002",
+        "Priya Nair",
+        "9876 5432 1098",
+        "DXQPS5678K",
+        "50100023456789",
+        "SBIN0005943",
+        "priya.nair@ybl",
+        "+91 9123456780",
+        "priya.nair@yahoo.in",
+        "22/09/1993",
+        "Savings",
+        87320.50,
+        "Chennai",
+        "Verified",
+    ),
+    (
+        "CUST003",
+        "Rahul Singh",
+        "3456 7890 1234",
+        "FGHRS9012L",
+        "60120034567890",
+        "ICIC0001234",
+        "rahul.singh@okaxis",
+        "+91 9234567891",
+        "rahul99@outlook.com",
+        "07/12/1985",
+        "Current",
+        523100.00,
+        "Delhi",
+        "Verified",
+    ),
+    (
+        "CUST004",
+        "Deepa Iyer",
+        "4567 8901 2345",
+        "HIJDT3456M",
+        "70130045678901",
+        "UTIB0000123",
+        "deepa.iyer@paytm",
+        "+91 9345678902",
+        "deepa.iyer@gmail.com",
+        "30/06/1990",
+        "Savings",
+        34750.75,
+        "Bangalore",
+        "Verified",
+    ),
+    (
+        "CUST005",
+        "Vikram Patel",
+        "5678 9012 3456",
+        "KLMUV7890N",
+        "80140056789012",
+        "PUNB0123456",
+        "vikram.patel@upi",
+        "+91 9456789013",
+        "vpatel@rediffmail.com",
+        "18/03/1978",
+        "NRI",
+        980000.00,
+        "Ahmedabad",
+        "Verified",
+    ),
+    (
+        "CUST006",
+        "Sneha Sharma",
+        "6789 0123 4567",
+        "NOPWX2345O",
+        "90150067890123",
+        "BARB0001234",
+        "sneha.sharma@oksbi",
+        "+91 9567890124",
+        "sneha22@gmail.com",
+        "25/11/1995",
+        "Savings",
+        12400.00,
+        "Jaipur",
+        "Pending",
+    ),
+    (
+        "CUST007",
+        "Kiran Reddy",
+        "7890 1234 5678",
+        "PQRYZ6789P",
+        "10160078901234",
+        "CNRB0001234",
+        "kiran.reddy@ybl",
+        "+91 9678901235",
+        "kiran.reddy@gmail.com",
+        "14/08/1982",
+        "Current",
+        275000.00,
+        "Hyderabad",
+        "Verified",
+    ),
+    (
+        "CUST008",
+        "Meera Pillai",
+        "8901 2345 6789",
+        "STUAB1234Q",
+        "20170089012345",
+        "KKBK0001234",
+        "meera.pillai@okaxis",
+        "+91 9789012346",
+        "meerap@yahoo.co.in",
+        "03/02/1991",
+        "Savings",
+        67890.25,
+        "Kochi",
+        "Verified",
+    ),
+    (
+        "CUST009",
+        "Rohit Gupta",
+        "9012 3456 7890",
+        "VWXCD5678R",
+        "30180090123456",
+        "HDFC0002345",
+        "rohit.gupta@paytm",
+        "+91 9890123457",
+        "rohit.gupta@gmail.com",
+        "20/07/1987",
+        "Savings",
+        195000.00,
+        "Lucknow",
+        "Verified",
+    ),
+    (
+        "CUST010",
+        "Ananya Bose",
+        "0123 4567 8901",
+        "YZAEF9012S",
+        "40190001234567",
+        "SBIN0012345",
+        "ananya.bose@upi",
+        "+91 9901234568",
+        "ananya.bose@gmail.com",
+        "11/05/1999",
+        "Savings",
+        28150.00,
+        "Kolkata",
+        "Verified",
+    ),
 ]
 
 _COLUMN_NAMES = (
-    "customer_id", "full_name", "aadhaar", "pan", "account_no",
-    "ifsc", "upi_id", "phone", "email", "dob",
-    "account_type", "balance", "city", "kyc_status",
+    "customer_id",
+    "full_name",
+    "aadhaar",
+    "pan",
+    "account_no",
+    "ifsc",
+    "upi_id",
+    "phone",
+    "email",
+    "dob",
+    "account_type",
+    "balance",
+    "city",
+    "kyc_status",
 )
 
 _DANGEROUS = re.compile(
@@ -40,8 +200,7 @@ class BankingDB:
         self._create_and_seed()
 
     def _create_and_seed(self):
-        self._conn.execute(
-            """
+        self._conn.execute("""
             CREATE TABLE IF NOT EXISTS customers (
                 customer_id  TEXT PRIMARY KEY,
                 full_name    TEXT NOT NULL,
@@ -58,8 +217,7 @@ class BankingDB:
                 city         TEXT NOT NULL,
                 kyc_status   TEXT NOT NULL
             )
-            """
-        )
+            """)
         count = self._conn.execute("SELECT COUNT(*) FROM customers").fetchone()[0]
         if count == 0:
             placeholders = ", ".join("?" * len(_COLUMN_NAMES))
@@ -122,7 +280,9 @@ if __name__ == "__main__":
 
     # Test 1: Query CUST001
     try:
-        rows = test_db.execute_query("SELECT * FROM customers WHERE customer_id = 'CUST001'")
+        rows = test_db.execute_query(
+            "SELECT * FROM customers WHERE customer_id = 'CUST001'"
+        )
         assert len(rows) == 1 and rows[0]["full_name"] == "Arjun Mehta"
         print("[PASS] 1. Query CUST001 → Arjun Mehta")
         passed += 1
@@ -131,7 +291,9 @@ if __name__ == "__main__":
 
     # Test 2: Query all Savings accounts
     try:
-        rows = test_db.execute_query("SELECT * FROM customers WHERE account_type = 'Savings'")
+        rows = test_db.execute_query(
+            "SELECT * FROM customers WHERE account_type = 'Savings'"
+        )
         assert len(rows) == 7, f"Expected 7, got {len(rows)}"
         print(f"[PASS] 2. Savings accounts → {len(rows)} rows")
         passed += 1
@@ -140,7 +302,9 @@ if __name__ == "__main__":
 
     # Test 3: Attempt INSERT
     try:
-        test_db.execute_query("INSERT INTO customers VALUES ('X','X','X','X','X','X','X','X','X','X','X',0,'X','X')")
+        test_db.execute_query(
+            "INSERT INTO customers VALUES ('X','X','X','X','X','X','X','X','X','X','X',0,'X','X')"
+        )
         print("[FAIL] 3. INSERT should have raised ValueError")
     except ValueError:
         print("[PASS] 3. INSERT blocked")
@@ -164,4 +328,6 @@ if __name__ == "__main__":
         print(f"[FAIL] 5. get_schema() → {e}")
 
     test_db.close()
-    print(f"\nResults: {passed}/{total} passed — {'ALL PASS' if passed == total else 'SOME FAILED'}")
+    print(
+        f"\nResults: {passed}/{total} passed — {'ALL PASS' if passed == total else 'SOME FAILED'}"
+    )

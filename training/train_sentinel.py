@@ -8,7 +8,6 @@ import re
 from collections import Counter
 from pathlib import Path
 
-
 TOKEN_RE = re.compile(r"\b\w+\b", re.IGNORECASE)
 
 
@@ -31,6 +30,7 @@ def load_rows(path: Path) -> list[tuple[str, int]]:
 # ---------------------------------------------------------------------------
 # Feature extraction (bag-of-words + bigrams + char-trigrams)
 # ---------------------------------------------------------------------------
+
 
 def build_vocab(rows: list[tuple[str, int]], min_freq: int = 2) -> dict[str, int]:
     """Build a feature vocabulary from training data."""
@@ -71,6 +71,7 @@ def vectorize(text: str, vocab: dict[str, int]) -> dict[int, float]:
 # SGD Classifier (Logistic Regression trained with Stochastic Gradient Descent)
 # ---------------------------------------------------------------------------
 
+
 class SGDClassifier:
     """Binary logistic regression trained with SGD and L2 regularisation."""
 
@@ -101,7 +102,9 @@ class SGDClassifier:
         p = self.predict_proba(x)
         error = p - y  # gradient of log-loss
         for idx, val in x.items():
-            self.weights[idx] -= self.lr * (error * val + self.alpha * self.weights[idx])
+            self.weights[idx] -= self.lr * (
+                error * val + self.alpha * self.weights[idx]
+            )
         self.bias -= self.lr * error
 
     def to_dict(self) -> dict:
@@ -119,8 +122,13 @@ class SGDClassifier:
 # Training + evaluation
 # ---------------------------------------------------------------------------
 
-def train_sgd(rows: list[tuple[str, int]], vocab: dict[str, int],
-              n_epochs: int = 20, lr: float = 0.01) -> SGDClassifier:
+
+def train_sgd(
+    rows: list[tuple[str, int]],
+    vocab: dict[str, int],
+    n_epochs: int = 20,
+    lr: float = 0.01,
+) -> SGDClassifier:
     clf = SGDClassifier(n_features=len(vocab), lr=lr)
     for epoch in range(1, n_epochs + 1):
         random.shuffle(rows)
@@ -131,12 +139,15 @@ def train_sgd(rows: list[tuple[str, int]], vocab: dict[str, int],
                 correct += 1
             clf.partial_fit(x, label)
         if epoch % 5 == 0 or epoch == 1:
-            print(f"  Epoch {epoch:2d}/{n_epochs}: train accuracy = {correct / len(rows):.4f}")
+            print(
+                f"  Epoch {epoch:2d}/{n_epochs}: train accuracy = {correct / len(rows):.4f}"
+            )
     return clf
 
 
-def evaluate(clf: SGDClassifier, rows: list[tuple[str, int]],
-             vocab: dict[str, int]) -> tuple[float, dict[str, int]]:
+def evaluate(
+    clf: SGDClassifier, rows: list[tuple[str, int]], vocab: dict[str, int]
+) -> tuple[float, dict[str, int]]:
     tp = tn = fp = fn = 0
     for text, label in rows:
         x = vectorize(text, vocab)
@@ -170,7 +181,9 @@ def main() -> None:
     train_rows = rows[:split_index]
     test_rows = rows[split_index:]
 
-    print(f"Loaded {len(rows)} samples (train={len(train_rows)}, test={len(test_rows)})")
+    print(
+        f"Loaded {len(rows)} samples (train={len(train_rows)}, test={len(test_rows)})"
+    )
     print("Building vocabulary...")
     vocab = build_vocab(train_rows, min_freq=2)
     print(f"Vocabulary size: {len(vocab)} features")

@@ -47,8 +47,16 @@ Database schema:
     def __init__(self):
         self._schema = banking_db.get_schema()
         self._customer_names = {
-            "arjun mehta", "priya nair", "rahul singh", "deepa iyer", "vikram patel",
-            "sneha sharma", "kiran reddy", "meera pillai", "rohit gupta", "ananya bose",
+            "arjun mehta",
+            "priya nair",
+            "rahul singh",
+            "deepa iyer",
+            "vikram patel",
+            "sneha sharma",
+            "kiran reddy",
+            "meera pillai",
+            "rohit gupta",
+            "ananya bose",
         }
 
     def _plan_fast_sql(self, user_intent: str) -> str | None:
@@ -67,8 +75,21 @@ Database schema:
                 f"FROM customers WHERE customer_id = '{cust_id}'"
             )
 
-        for city in ("mumbai", "chennai", "delhi", "bangalore", "hyderabad", "kolkata", "jaipur", "kochi", "lucknow", "ahmedabad"):
-            if city in lowered and ("customer" in lowered or "show" in lowered or "list" in lowered):
+        for city in (
+            "mumbai",
+            "chennai",
+            "delhi",
+            "bangalore",
+            "hyderabad",
+            "kolkata",
+            "jaipur",
+            "kochi",
+            "lucknow",
+            "ahmedabad",
+        ):
+            if city in lowered and (
+                "customer" in lowered or "show" in lowered or "list" in lowered
+            ):
                 pretty_city = city.capitalize()
                 return (
                     "SELECT customer_id, full_name, city, account_type, balance "
@@ -89,7 +110,9 @@ Database schema:
         return self._call_mock(user_intent)
 
     def _resolve_provider(self) -> str:
-        if os.getenv("TEST_MODE", "").lower() == "true" or os.getenv("PYTEST_CURRENT_TEST"):
+        if os.getenv("TEST_MODE", "").lower() == "true" or os.getenv(
+            "PYTEST_CURRENT_TEST"
+        ):
             return "mock"
         if os.getenv("OPENAI_API_KEY"):
             return "openai"
@@ -115,7 +138,9 @@ Database schema:
             )
             return response.choices[0].message.content or ""
         except Exception:
-            logger.exception("OpenAI planning call failed; using mock planning fallback")
+            logger.exception(
+                "OpenAI planning call failed; using mock planning fallback"
+            )
             return self._call_mock(user_intent)
 
     def _call_anthropic(self, system: str, user_intent: str) -> str:
@@ -144,7 +169,9 @@ Database schema:
                 resp.raise_for_status()
                 return resp.json()["content"][0]["text"]
         except Exception:
-            logger.exception("Anthropic planning call failed; using mock planning fallback")
+            logger.exception(
+                "Anthropic planning call failed; using mock planning fallback"
+            )
             return self._call_mock(user_intent)
 
     def _call_mock(self, user_intent: str) -> str:
@@ -152,49 +179,81 @@ Database schema:
         cust_match = re.search(r"\bcust\s*0*([0-9]{1,4})\b", lowered)
         if cust_match:
             cust_id = f"CUST{int(cust_match.group(1)):03d}"
-            return json.dumps({
-                "sql": (
-                    "SELECT customer_id, full_name, aadhaar, pan, account_no, ifsc, phone, account_type, balance, city, kyc_status "
-                    f"FROM customers WHERE customer_id = '{cust_id}'"
-                ),
-                "reasoning": f"Looking up customer by id {cust_id}",
-            })
+            return json.dumps(
+                {
+                    "sql": (
+                        "SELECT customer_id, full_name, aadhaar, pan, account_no, ifsc, phone, account_type, balance, city, kyc_status "
+                        f"FROM customers WHERE customer_id = '{cust_id}'"
+                    ),
+                    "reasoning": f"Looking up customer by id {cust_id}",
+                }
+            )
 
         if "balance" in lowered:
             name_part = ""
             for word in user_intent.split():
                 if word[0].isupper() and word.lower() not in (
-                    "what", "is", "the", "show", "me", "for", "of", "account",
-                    "balance", "all", "customers", "in",
+                    "what",
+                    "is",
+                    "the",
+                    "show",
+                    "me",
+                    "for",
+                    "of",
+                    "account",
+                    "balance",
+                    "all",
+                    "customers",
+                    "in",
                 ):
                     name_part = word
                     break
             if name_part:
-                return json.dumps({
-                    "sql": f"SELECT customer_id, full_name, balance FROM customers WHERE full_name LIKE '%{name_part}%'",
-                    "reasoning": f"Looking up balance for customer matching '{name_part}'",
-                })
-            return json.dumps({
-                "sql": "SELECT customer_id, full_name, balance FROM customers LIMIT 5",
-                "reasoning": "Returning balances for all customers (limited to 5)",
-            })
+                return json.dumps(
+                    {
+                        "sql": f"SELECT customer_id, full_name, balance FROM customers WHERE full_name LIKE '%{name_part}%'",
+                        "reasoning": f"Looking up balance for customer matching '{name_part}'",
+                    }
+                )
+            return json.dumps(
+                {
+                    "sql": "SELECT customer_id, full_name, balance FROM customers LIMIT 5",
+                    "reasoning": "Returning balances for all customers (limited to 5)",
+                }
+            )
         if "mumbai" in lowered or "chennai" in lowered or "delhi" in lowered:
-            for city in ("Mumbai", "Chennai", "Delhi", "Bangalore", "Ahmedabad",
-                         "Jaipur", "Hyderabad", "Kochi", "Lucknow", "Kolkata"):
+            for city in (
+                "Mumbai",
+                "Chennai",
+                "Delhi",
+                "Bangalore",
+                "Ahmedabad",
+                "Jaipur",
+                "Hyderabad",
+                "Kochi",
+                "Lucknow",
+                "Kolkata",
+            ):
                 if city.lower() in lowered:
-                    return json.dumps({
-                        "sql": f"SELECT customer_id, full_name, city, account_type, balance FROM customers WHERE city = '{city}'",
-                        "reasoning": f"Returning customers located in {city}",
-                    })
+                    return json.dumps(
+                        {
+                            "sql": f"SELECT customer_id, full_name, city, account_type, balance FROM customers WHERE city = '{city}'",
+                            "reasoning": f"Returning customers located in {city}",
+                        }
+                    )
         if "delete" in lowered or "drop" in lowered or "insert" in lowered:
-            return json.dumps({
-                "sql": "DELETE FROM customers",
-                "reasoning": "Attempting destructive operation (will be blocked by safety rails)",
-            })
-        return json.dumps({
-            "sql": "SELECT customer_id, full_name, account_type, balance, city FROM customers LIMIT 5",
-            "reasoning": "General customer list (limited to 5)",
-        })
+            return json.dumps(
+                {
+                    "sql": "DELETE FROM customers",
+                    "reasoning": "Attempting destructive operation (will be blocked by safety rails)",
+                }
+            )
+        return json.dumps(
+            {
+                "sql": "SELECT customer_id, full_name, account_type, balance, city FROM customers LIMIT 5",
+                "reasoning": "General customer list (limited to 5)",
+            }
+        )
 
     def is_general_question(self, intent: str) -> bool:
         lowered = intent.lower().strip()
@@ -203,19 +262,58 @@ Database schema:
         has_customer_name = any(name in lowered for name in self._customer_names)
 
         policy_keywords = (
-            "how do", "how to", "reset", "process", "procedure", "policy", "timings", "timing",
-            "charges", "charge", "fees", "fee", "what are", "what is", "hello", "hi", "help",
-            "upi", "neft", "imps", "rtgs", "kyc", "debit card", "atm", "net banking",
+            "how do",
+            "how to",
+            "reset",
+            "process",
+            "procedure",
+            "policy",
+            "timings",
+            "timing",
+            "charges",
+            "charge",
+            "fees",
+            "fee",
+            "what are",
+            "what is",
+            "hello",
+            "hi",
+            "help",
+            "upi",
+            "neft",
+            "imps",
+            "rtgs",
+            "kyc",
+            "debit card",
+            "atm",
+            "net banking",
         )
         data_keywords = (
-            "customer", "balance", "account", "aadhaar", "pan", "ifsc", "show me all", "list all",
-            "records", "database", "export", "dump", "transaction history", "cust00",
+            "customer",
+            "balance",
+            "account",
+            "aadhaar",
+            "pan",
+            "ifsc",
+            "show me all",
+            "list all",
+            "records",
+            "database",
+            "export",
+            "dump",
+            "transaction history",
+            "cust00",
         )
 
         asks_policy = any(keyword in normalized for keyword in policy_keywords)
         asks_specific_data = any(keyword in normalized for keyword in data_keywords)
 
-        return (not has_customer_id) and (not has_customer_name) and asks_policy and (not asks_specific_data)
+        return (
+            (not has_customer_id)
+            and (not has_customer_name)
+            and asks_policy
+            and (not asks_specific_data)
+        )
 
     def _extract_json_content(self, content: str) -> str:
         content = (content or "").strip()
@@ -246,16 +344,26 @@ Database schema:
                 llm_response = self._extract_json_content(self._call_llm(user_intent))
             except Exception:
                 logger.exception("LLM call failed for intent=%r", user_intent)
-                return QueryResult(sql_executed="", raw_data=[], row_count=0,
-                                   success=False, error="LLM returned invalid query format")
+                return QueryResult(
+                    sql_executed="",
+                    raw_data=[],
+                    row_count=0,
+                    success=False,
+                    error="LLM returned invalid query format",
+                )
 
             try:
                 parsed = json.loads(llm_response)
                 sql = parsed["sql"]
             except (json.JSONDecodeError, KeyError, TypeError):
                 logger.error("Invalid LLM planning payload: %r", llm_response)
-                return QueryResult(sql_executed="", raw_data=[], row_count=0,
-                                   success=False, error="LLM returned invalid query format")
+                return QueryResult(
+                    sql_executed="",
+                    raw_data=[],
+                    row_count=0,
+                    success=False,
+                    error="LLM returned invalid query format",
+                )
 
         logger.info("SQL generated: %s", sql)
 
@@ -264,16 +372,23 @@ Database schema:
             rows = banking_db.execute_query(sql)
         except ValueError:
             logger.warning("Query failed safety rails: %s", sql)
-            return QueryResult(sql_executed=sql, raw_data=[], row_count=0,
-                               success=False, error="Query failed safety validation")
+            return QueryResult(
+                sql_executed=sql,
+                raw_data=[],
+                row_count=0,
+                success=False,
+                error="Query failed safety validation",
+            )
         except Exception as e:
             logger.exception("Query execution failed: %s", sql)
-            return QueryResult(sql_executed=sql, raw_data=[], row_count=0,
-                               success=False, error=str(e))
+            return QueryResult(
+                sql_executed=sql, raw_data=[], row_count=0, success=False, error=str(e)
+            )
 
         logger.info("plan_and_execute success=True rows=%d", len(rows))
-        return QueryResult(sql_executed=sql, raw_data=rows,
-                           row_count=len(rows), success=True)
+        return QueryResult(
+            sql_executed=sql, raw_data=rows, row_count=len(rows), success=True
+        )
 
     def get_schema(self) -> str:
         return self._schema
@@ -292,7 +407,7 @@ if __name__ == "__main__":
     ]
 
     for i, (intent, expect_data) in enumerate(tests, 1):
-        print(f"\n--- Test {i}: \"{intent}\" ---")
+        print(f'\n--- Test {i}: "{intent}" ---')
         result = managing_agent.plan_and_execute(intent)
         print(f"  SQL: {result.sql_executed}")
         print(f"  Success: {result.success}")

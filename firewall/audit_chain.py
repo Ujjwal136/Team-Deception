@@ -14,7 +14,6 @@ from typing import Any, Optional
 
 from config import settings
 
-
 logger = logging.getLogger("aegis")
 
 
@@ -95,8 +94,7 @@ class AuditChain:
     def _init_db(self) -> None:
         with self._lock:
             with self._connect() as conn:
-                conn.execute(
-                    """
+                conn.execute("""
                     CREATE TABLE IF NOT EXISTS audit_blocks (
                         block_index INTEGER PRIMARY KEY,
                         trace_id TEXT NOT NULL,
@@ -111,10 +109,11 @@ class AuditChain:
                         layer_used TEXT NOT NULL,
                         confidence REAL NOT NULL
                     )
-                    """
-                )
+                    """)
 
-                row = conn.execute("SELECT COUNT(*) AS total FROM audit_blocks").fetchone()
+                row = conn.execute(
+                    "SELECT COUNT(*) AS total FROM audit_blocks"
+                ).fetchone()
                 total = int(row["total"]) if row else 0
                 if total == 0:
                     genesis_ts = datetime.now(timezone.utc).isoformat()
@@ -256,17 +255,17 @@ class AuditChain:
     def get_all(self) -> list[dict[str, Any]]:
         with self._lock:
             with self._connect() as conn:
-                rows = conn.execute(
-                    """
+                rows = conn.execute("""
                     SELECT * FROM audit_blocks
                     WHERE event_type != 'GENESIS'
                     ORDER BY block_index DESC
-                    """
-                ).fetchall()
+                    """).fetchall()
         return [self._row_to_entry(row) for row in rows]
 
     def get_by_session(self, session_id: str) -> list[dict[str, Any]]:
-        return [entry for entry in self.get_all() if entry.get("session_id") == session_id]
+        return [
+            entry for entry in self.get_all() if entry.get("session_id") == session_id
+        ]
 
     def get_by_trace(self, trace_id: str) -> Optional[dict[str, Any]]:
         for entry in self.get_all():
@@ -275,7 +274,9 @@ class AuditChain:
         return None
 
     def get_by_event_type(self, event_type: str) -> list[dict[str, Any]]:
-        return [entry for entry in self.get_all() if entry.get("event_type") == event_type]
+        return [
+            entry for entry in self.get_all() if entry.get("event_type") == event_type
+        ]
 
     def stats(self) -> dict[str, Any]:
         all_entries = self.get_all()
@@ -370,12 +371,10 @@ class AuditChain:
     def verify_all(self) -> dict[str, Any]:
         with self._lock:
             with self._connect() as conn:
-                rows = conn.execute(
-                    """
+                rows = conn.execute("""
                     SELECT * FROM audit_blocks
                     ORDER BY block_index ASC
-                    """
-                ).fetchall()
+                    """).fetchall()
 
         if not rows:
             return {"total": 0, "valid": 0, "tampered": 0, "tampered_trace_ids": []}
@@ -401,7 +400,10 @@ class AuditChain:
                 confidence=float(entry.get("confidence", 0.0)),
             )
 
-            is_valid = expected_hash == entry["block_hash"] and entry["prev_hash"] == previous_hash
+            is_valid = (
+                expected_hash == entry["block_hash"]
+                and entry["prev_hash"] == previous_hash
+            )
 
             if entry["event_type"] == "GENESIS":
                 previous_hash = entry["block_hash"]
